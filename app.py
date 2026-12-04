@@ -1,6 +1,6 @@
 import streamlit as st
 
-from grade_model import calculate_gpa
+from grade_model import GRADE_SCALE, calculate_gpa, percentage_to_grade_points
 
 
 NOTEBOOK_CSS = """
@@ -74,28 +74,15 @@ def reset_courses():
         clear_course_widgets(course["id"])
     state.courses = []
     state.next_id = 0
-    state.scale = 4.0
     state.new_name = ""
     state.new_credits = 3.0
-    state.new_points = 0.0
+    state.new_percentage = 0.0
     state.pop("form_error", None)
 
 
 def clear_course_widgets(course_id):
-    for field in ("slider", "points", "credits"):
+    for field in ("slider", "percentage", "credits"):
         st.session_state.pop(f"{field}_{course_id}", None)
-
-
-def change_scale():
-    state = st.session_state
-    scale = round(state.scale, 2)
-    state.scale = scale
-    for course in state.courses:
-        course["points"] = min(course["points"], scale)
-        state.pop(f"slider_{course['id']}", None)
-        state.pop(f"points_{course['id']}", None)
-    state.new_points = min(state.new_points, scale)
-    state.pop("form_error", None)
 
 
 def add_course():
@@ -115,7 +102,7 @@ def add_course():
         "id": state.next_id,
         "name": name,
         "credits": credits,
-        "points": round(state.new_points, 2),
+        "percentage": round(state.new_percentage, 2),
     })
     state.next_id += 1
     state.new_name = ""
@@ -128,62 +115,67 @@ def remove_course(course_id):
     clear_course_widgets(course_id)
 
 
-def sync_points(source_key, destination_key):
+def sync_percentage(source_key, destination_key):
     state = st.session_state
-    points = state[source_key]
-    if points is None:
+    percentage = state[source_key]
+    if percentage is None:
         state[source_key] = state[destination_key]
     else:
-        state[source_key] = state[destination_key] = round(points, 2)
+        state[source_key] = state[destination_key] = round(percentage, 2)
 
 
-def render_setup(scale):
+def render_setup():
     with st.sidebar:
-        st.header("GPA setup")
-        st.number_input(
-            "What GPA scale is your school on?", min_value=0.01, max_value=100.0,
-            step=0.01, format="%.2f", key="scale", on_change=change_scale,
-            help="Enter the maximum grade point value, such as 4.00 or 5.00. "
-                 "Changing scales keeps the entered values and caps values above the new maximum."
-        )
-        with st.form("add_class"):
-            st.subheader("Add a class")
-            st.text_input("Class name", max_chars=60, key="new_name")
-            st.number_input("Credit hours", min_value=0.0, max_value=100.0,
-                            step=0.01, format="%.2f", key="new_credits")
-            st.number_input("Grade points", min_value=0.0, max_value=scale,
-                            step=0.01, format="%.2f", key="new_points")
-            st.form_submit_button("Add class", on_click=add_course)
+        st.header("Add a class")
+        st.text_input("Class name", max_chars=60, key="new_name")
+        st.number_input("Credit hours", min_value=0.0, max_value=100.0,
+                        step=0.01, format="%.2f", key="new_credits")
+        input_column, preview_column = st.columns([1.25, 1])
+        with input_column:
+            percentage = st.number_input(
+                "Grade (%)", min_value=0.0, max_value=100.0,
+                step=0.01, format="%.2f", key="new_percentage",
+            )
+        with preview_column:
+            st.metric("Grade points (4.0)", f"{percentage_to_grade_points(percentage):.2f}")
+        st.button("Add class", on_click=add_course)
         if "form_error" in st.session_state:
             st.error(st.session_state.form_error)
+        with st.expander("4.0 conversion scale"):
+            st.caption("Example plus/minus cutoffs. Your school may use different rules.")
+            rows = "\n".join(f"| {cutoff}% | {points:.2f} |" for cutoff, points in GRADE_SCALE)
+            st.markdown("| Minimum grade | Grade points |\n| --- | --- |\n" + rows)
         st.button("Reset calculator", key="reset", on_click=reset_courses)
 
 
-def render_course(course, scale, ticks):
+def render_course(course, ticks):
     state = st.session_state
     course_id = course["id"]
     slider_key = f"slider_{course_id}"
-    points_key = f"points_{course_id}"
+    percentage_key = f"percentage_{course_id}"
     credits_key = f"credits_{course_id}"
-    state.setdefault(slider_key, course["points"])
-    state.setdefault(points_key, course["points"])
+    state.setdefault(slider_key, course["percentage"])
+    state.setdefault(percentage_key, course["percentage"])
     state.setdefault(credits_key, course["credits"])
     with st.container(border=True):
         st.subheader(course["name"])
-        slider_column, points_column, credits_column = st.columns([4, 2, 2])
+        slider_column, percent_column, points_column, credits_column = st.columns([4, 2, 2, 2])
         with slider_column:
-            course["points"] = st.slider(
-                f"{course['name']} grade point slider", 0.0, scale,
-                step=0.01, format="%.2f", key=slider_key,
-                on_change=sync_points, args=(slider_key, points_key),
+            course["percentage"] = st.slider(
+                f"{course['name']} grade slider (%)", 0.0, 100.0,
+                step=0.01, format="%.2f%%", key=slider_key,
+                on_change=sync_percentage, args=(slider_key, percentage_key),
             )
             st.html(ticks)
-        with points_column:
+        with percent_column:
             st.number_input(
-                f"{course['name']} grade points", min_value=0.0, max_value=scale,
-                step=0.01, format="%.2f", key=points_key,
-                on_change=sync_points, args=(points_key, slider_key),
+                f"{course['name']} grade (%)", min_value=0.0, max_value=100.0,
+                step=0.01, format="%.2f", key=percentage_key,
+                on_change=sync_percentage, args=(percentage_key, slider_key),
             )
+        with points_column:
+            points = percentage_to_grade_points(course["percentage"])
+            st.metric("Grade points (4.0)", f"{points:.2f}")
         with credits_column:
             course["credits"] = round(st.number_input(
                 f"{course['name']} credit hours", min_value=0.0, max_value=100.0,
@@ -198,29 +190,27 @@ def render_course(course, scale, ticks):
 def main():
     st.set_page_config(page_title="Slippin’ Slidin’ GPA", layout="centered")
     state = st.session_state
-    if "courses" not in state:
+    if "new_percentage" not in state:
         reset_courses()
-    scale = state.scale
     st.html(NOTEBOOK_CSS)
     st.title("Slippin’ Slidin’ GPA")
     summary = st.container(border=True)
-    render_setup(scale)
+    render_setup()
     st.header("Classes")
     if not state.courses:
-        st.info("Choose your GPA scale and add your first class in the sidebar.")
-    label_interval = max(1, (int(scale) + 5) // 6)
+        st.info("Add your first class in the sidebar using its percentage grade.")
     marks = "".join(
-        f'<span class="gpa-tick" style="left:{100 * point / scale:g}%">'
-        f'{point if point % label_interval == 0 else ""}</span>'
-        for point in range(int(scale) + 1)
+        f'<span class="gpa-tick" style="left:{point}%">'
+        f'{point if point % 20 == 0 else ""}</span>'
+        for point in range(101)
     )
     ticks = f'<div class="gpa-ticks" aria-hidden="true">{marks}</div>'
     for course in state.courses:
-        render_course(course, scale, ticks)
+        render_course(course, ticks)
     with summary:
         credits, gpa = calculate_gpa(state.courses)
         valid = all(course["credits"] > 0 for course in state.courses)
-        st.metric("Projected GPA", f"{gpa:.2f} / {scale:.2f}" if gpa is not None and valid else "—")
+        st.metric("Projected GPA", f"{gpa:.2f} / 4.00" if gpa is not None and valid else "—")
         st.caption(f"Total credit hours: {credits:g}")
         if not valid:
             st.warning("Each class needs positive credit hours to calculate GPA.")
