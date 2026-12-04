@@ -1,17 +1,8 @@
-from math import isclose
-
 import streamlit as st
 
-from grade_model import calculate_weighted_grade, get_letter_grade, validate_weight
+from grade_model import calculate_gpa
 
 
-DEFAULT_CATEGORIES = (
-    (0, "Final Exam", 35.0, 80),
-    (1, "Midterm", 30.0, 84),
-    (2, "Homework", 20.0, 89),
-    (3, "Quizzes", 15.0, 96),
-)
-TICKS = "".join(f"<span>{score}</span>" for score in range(0, 101, 10))
 NOTEBOOK_CSS = """
 <style>
 [data-testid="stAppViewContainer"] {
@@ -52,151 +43,158 @@ NOTEBOOK_CSS = """
     background: #fffefd;
     border-radius: .65rem;
 }
-.grade-ticks {
-    display: flex;
-    justify-content: space-between;
-    margin: -1rem .1rem .25rem;
-    color: #415579;
-    font-size: .75rem;
-    font-variant-numeric: tabular-nums;
-}
-.grade-ticks span {display: grid; justify-items: center; min-width: 1.4rem;}
-.grade-ticks span::before {
-    content: "";
-    display: block;
-    height: .35rem;
-    border-left: 1px solid #8a9ebd;
-}
 </style>
 """
 
 
-def reset_categories():
+def reset_courses():
     state = st.session_state
-    for category in state.get("categories", []):
-        for field in ("score", "score_input", "weight"):
-            state.pop(f"{field}_{category['id']}", None)
-    state.categories = [
-        {"id": category_id, "name": name, "weight": weight, "score": score}
-        for category_id, name, weight, score in DEFAULT_CATEGORIES
-    ]
-    state.next_id = len(DEFAULT_CATEGORIES)
+    for course in state.get("courses", []):
+        clear_course_widgets(course["id"])
+    state.courses = []
+    state.next_id = 0
+    state.scale = 4.0
     state.new_name = ""
-    state.new_weight = 10.0
-    state.new_score = 80.0
-    state.pop("category_error", None)
+    state.new_credits = 3.0
+    state.new_points = 0.0
+    state.pop("form_error", None)
 
 
-def add_category():
+def clear_course_widgets(course_id):
+    for field in ("slider", "points", "credits"):
+        st.session_state.pop(f"{field}_{course_id}", None)
+
+
+def change_scale():
+    state = st.session_state
+    scale = round(state.scale, 2)
+    state.scale = scale
+    for course in state.courses:
+        course["points"] = min(course["points"], scale)
+        state.pop(f"slider_{course['id']}", None)
+        state.pop(f"points_{course['id']}", None)
+    state.new_points = min(state.new_points, scale)
+    state.pop("form_error", None)
+
+
+def add_course():
     state = st.session_state
     name = state.new_name.strip()
     if not name:
-        state.category_error = "Enter a category name."
+        state.form_error = "Enter a class name."
         return
-    if any(category["name"].casefold() == name.casefold() for category in state.categories):
-        state.category_error = "That category name is already in use."
+    if any(course["name"].casefold() == name.casefold() for course in state.courses):
+        state.form_error = "Use a distinct name for each class."
         return
-    try:
-        validate_weight(state.new_weight)
-    except ValueError as error:
-        state.category_error = str(error)
+    credits = round(state.new_credits, 2)
+    if credits <= 0:
+        state.form_error = "Enter credit hours greater than zero."
         return
-
-    state.categories.append({
-        "id": state.next_id, "name": name,
-        "weight": state.new_weight, "score": state.new_score,
+    state.courses.append({
+        "id": state.next_id,
+        "name": name,
+        "credits": credits,
+        "points": round(state.new_points, 2),
     })
     state.next_id += 1
     state.new_name = ""
-    state.pop("category_error", None)
+    state.pop("form_error", None)
 
 
-def render_sidebar():
-    with st.sidebar:
-        st.header("Add a category")
-        with st.form("new_category"):
-            st.text_input("Name", key="new_name", max_chars=40)
-            st.number_input("Weight (%)", min_value=0.0, max_value=100.0,
-                            step=0.1, key="new_weight")
-            st.number_input("Starting score (%)", min_value=0.0, max_value=100.0,
-                            step=0.01, format="%.2f", key="new_score")
-            st.form_submit_button("Add category", on_click=add_category)
-        if "category_error" in st.session_state:
-            st.error(st.session_state.category_error)
-        st.button("Reset to defaults", key="reset", on_click=reset_categories)
-
-
-def sync_score(source_key, destination_key):
+def remove_course(course_id):
     state = st.session_state
-    score = state[source_key]
-    if score is None:
+    state.courses = [course for course in state.courses if course["id"] != course_id]
+    clear_course_widgets(course_id)
+
+
+def sync_points(source_key, destination_key):
+    state = st.session_state
+    points = state[source_key]
+    if points is None:
         state[source_key] = state[destination_key]
     else:
-        state[source_key] = state[destination_key] = round(score, 2)
+        state[source_key] = state[destination_key] = round(points, 2)
 
 
-def render_category_controls(categories):
-    for category in categories:
-        category_id = category["id"]
-        slider_key = f"score_{category_id}"
-        input_key = f"score_input_{category_id}"
-        st.session_state.setdefault(slider_key, float(category["score"]))
-        st.session_state.setdefault(input_key, float(category["score"]))
-        with st.container(border=True):
-            st.subheader(category["name"])
-            score_column, input_column, weight_column = st.columns([4, 2, 2])
-            with score_column:
-                category["score"] = st.slider(
-                    f"{category['name']} score slider (%)", 0.0, 100.0,
-                    step=0.01, key=slider_key, format="%.2f%%",
-                    on_change=sync_score, args=(slider_key, input_key),
-                )
-                st.html(f'<div class="grade-ticks" aria-hidden="true">{TICKS}</div>')
-            with input_column:
-                st.number_input(
-                    f"{category['name']} score (%)", min_value=0.0, max_value=100.0,
-                    step=0.01, key=input_key, format="%.2f",
-                    on_change=sync_score, args=(input_key, slider_key),
-                )
-            with weight_column:
-                category["weight"] = st.number_input(
-                    f"{category['name']} weight (%)", min_value=0.0, max_value=100.0,
-                    value=category["weight"], step=0.1, key=f"weight_{category_id}",
-                )
-                if category["weight"] == 0:
-                    st.error("Enter a weight above 0%.")
-
-
-def render_summary(categories):
-    total_weight, score = calculate_weighted_grade(categories)
-    st.caption(f"Total category weight: {total_weight:g}% / 100%")
-    valid_total = isclose(total_weight, 100, rel_tol=0, abs_tol=1e-8)
-    if not valid_total:
-        st.warning(f"Category weights total {total_weight:g}%. Adjust them to 100% for a final grade.")
-    if valid_total and all(category["weight"] > 0 for category in categories):
-        displayed_score = round(score, 2)
-        letter, color = get_letter_grade(displayed_score)
-        st.metric(f"Projected final grade ({letter})", f"{displayed_score:.2f}%")
-        st.html(
-            f'<span style="display:inline-block;background:{color};color:white;'
-            f'border-radius:.4rem;padding:.2rem .65rem;font-weight:700;">{letter}</span>'
+def render_setup(scale):
+    with st.sidebar:
+        st.header("GPA setup")
+        st.number_input(
+            "What GPA scale is your school on?", min_value=0.01, max_value=100.0,
+            step=0.01, format="%.2f", key="scale", on_change=change_scale,
+            help="Enter the maximum grade point value, such as 4.00 or 5.00. "
+                 "Changing scales keeps the entered values and caps values above the new maximum."
         )
-    else:
-        st.metric("Provisional weighted points", f"{score:.2f}%")
+        with st.form("add_class"):
+            st.subheader("Add a class")
+            st.text_input("Class name", max_chars=60, key="new_name")
+            st.number_input("Credit hours", min_value=0.0, max_value=100.0,
+                            step=0.01, format="%.2f", key="new_credits")
+            st.number_input("Grade points", min_value=0.0, max_value=scale,
+                            step=0.01, format="%.2f", key="new_points")
+            st.form_submit_button("Add class", on_click=add_course)
+        if "form_error" in st.session_state:
+            st.error(st.session_state.form_error)
+        st.button("Reset calculator", key="reset", on_click=reset_courses)
+
+
+def render_course(course, scale):
+    state = st.session_state
+    course_id = course["id"]
+    slider_key = f"slider_{course_id}"
+    points_key = f"points_{course_id}"
+    credits_key = f"credits_{course_id}"
+    state.setdefault(slider_key, course["points"])
+    state.setdefault(points_key, course["points"])
+    state.setdefault(credits_key, course["credits"])
+    with st.container(border=True):
+        st.subheader(course["name"])
+        slider_column, points_column, credits_column = st.columns([4, 2, 2])
+        with slider_column:
+            course["points"] = st.slider(
+                f"{course['name']} grade point slider", 0.0, scale,
+                step=0.01, format="%.2f", key=slider_key,
+                on_change=sync_points, args=(slider_key, points_key),
+            )
+        with points_column:
+            st.number_input(
+                f"{course['name']} grade points", min_value=0.0, max_value=scale,
+                step=0.01, format="%.2f", key=points_key,
+                on_change=sync_points, args=(points_key, slider_key),
+            )
+        with credits_column:
+            course["credits"] = round(st.number_input(
+                f"{course['name']} credit hours", min_value=0.0, max_value=100.0,
+                step=0.01, format="%.2f", key=credits_key,
+            ), 2)
+            if course["credits"] == 0:
+                st.error("Enter credit hours above zero.")
+        st.button("Remove class", key=f"remove_{course_id}", on_click=remove_course,
+                  args=(course_id,))
 
 
 def main():
-    st.set_page_config(page_title="Slippin’ Slidin’ Grades", layout="centered")
-    if "categories" not in st.session_state:
-        reset_categories()
+    st.set_page_config(page_title="Slippin’ Slidin’ GPA", layout="centered")
+    state = st.session_state
+    if "courses" not in state:
+        reset_courses()
+    scale = state.scale
     st.html(NOTEBOOK_CSS)
-    st.title("Slippin’ Slidin’ Grades")
+    st.title("Slippin’ Slidin’ GPA")
     summary = st.container(border=True)
-    st.header("Grade categories")
-    render_sidebar()
-    render_category_controls(st.session_state.categories)
+    render_setup(scale)
+    st.header("Classes")
+    if not state.courses:
+        st.info("Choose your GPA scale and add your first class in the sidebar.")
+    for course in state.courses:
+        render_course(course, scale)
     with summary:
-        render_summary(st.session_state.categories)
+        credits, gpa = calculate_gpa(state.courses)
+        valid = all(course["credits"] > 0 for course in state.courses)
+        st.metric("Projected GPA", f"{gpa:.2f} / {scale:.2f}" if gpa is not None and valid else "—")
+        st.caption(f"Total credit hours: {credits:g}")
+        if not valid:
+            st.warning("Each class needs positive credit hours to calculate GPA.")
 
 
 if __name__ == "__main__":

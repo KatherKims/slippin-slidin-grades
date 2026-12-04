@@ -1,20 +1,18 @@
-# Test results
+# GPA test results
 
-All 12 automated cases passed on December 4, 2026, with Python 3.12.14 and Streamlit 1.52.2. The widget tests used Streamlit AppTest. They exercised app reruns and session state. The deployed URL and visual layout still need a browser check after publishing.
+All 12 tests passed on December 4, 2026, using Python 3.12.14 and Streamlit 1.52.2. The app tests ran through Streamlit AppTest.
 
-| # | Category | Setup / input | Expected | Actual | Result |
-| --- | --- | --- | --- | --- | --- |
-| 1 | Function | 20% weight at 100 and 80% weight at 80 | 100% total weight, 84 weighted points | 100% total weight, 84 weighted points | Pass |
-| 2 | Function | Letter grade for 90.0 | A− | A− | Pass |
-| 3 | Function | Letter grade for 59.9 | F | F | Pass |
-| 4 | Ordinary use | Move Final Exam from 80 to 90 at 35% weight | Increase by 3.50 points on rerun | 85.40% → 88.90% | Pass |
-| 5 | Ordinary use | Set Midterm weight to 20%, then add Labs at 10% weight and score 92 | Labs slider appears at 92 and total grade becomes 86.20% | Labs slider value 92, grade 86.20% | Pass |
-| 6 | Boundary | Set all scores to 100 | 100.00%, A+ | 100.00%, A+ | Pass |
-| 7 | Boundary | Set all scores to 0 | 0.00%, F | 0.00%, F | Pass |
-| 8 | Unusual input | Lower Final Exam weight to 15% for a total of 80% | 80% warning and 69.40 provisional points | 80% warning and 69.40 provisional points | Pass |
-| 9 | Invalid input | Submit Labs with 0% weight | Show the positive-weight error and keep four sliders | Error shown, four sliders retained | Pass |
-| 10 | Function validation | Validate weights of 0, −5, 101, and NaN | Raise ValueError for each | ValueError raised for all four | Pass |
-| 11 | Complete workflow | Start app, change Midterm weight to 20%, add Labs, raise Labs score to 100, then reset | 87.00% before reset, then original four categories and 85.40% | 87.00% before reset. Four categories, Final Exam 80, Midterm weight 30%, and 85.40% after reset. | Pass |
-| 12 | Precise score entry | Enter 87.50 for Final Exam, then move its slider to 87.60 | Slider moves to 87.50 and grade shows 88.03%. Slider change updates the score box and grade to 87.60 and 88.06%. | Slider, box, and grade matched the expected values in both directions. | Pass |
-
-Run the suite from the project folder with `py -3.12 -m unittest discover -v` after installing the requirements.
+| # | Setup / input | Expected | Observed | Result |
+| --- | --- | --- | --- | --- |
+| 1 | 3 credits at 4.00 and 4 credits at 3.00 | 7 credits and GPA 24/7 | 7 credits and GPA 24/7 | Pass |
+| 2 | No classes passed to model | 0 credits and no GPA | 0 credits and no GPA | Pass |
+| 3 | 1.5 credits at 4.00 and 0.5 at 2.00 | 2 credits and GPA 3.50 | 2 credits and GPA 3.50 | Pass |
+| 4 | Open new app session | Empty GPA and first-class prompt | Both displayed | Pass |
+| 5 | Add Calculus (3 credits, 4.00) and Chemistry (4 credits, 3.00) | 3.43 / 4.00 | 3.43 / 4.00 | Pass |
+| 6 | Type Chemistry 3.50, then move slider to 3.75 | Controls match, GPA 3.71 then 3.86 | Both controls matched, GPA 3.71 then 3.86 | Pass |
+| 7 | Choose scale 5.00 and add a class at 5.00 | Slider max 5.00 and GPA 5.00 / 5.00 | Both matched | Pass |
+| 8 | Lower scale from 4.00 to 3.00 with a class at 4.00 | Box and slider cap at 3.00, GPA 3.00 / 3.00 | All matched | Pass |
+| 9 | Add 3-credit class at zero grade points | 0.00 / 4.00 | 0.00 / 4.00 | Pass |
+| 10 | Add class with zero credits, then submit 3 credits. Edit credit hours to zero, then back to 3. | Reject invalid addition, suppress GPA at zero, restore 4.00 / 4.00 when corrected | Error and both GPA states matched | Pass |
+| 11 | Add Calculus, then add calculus again | Reject duplicate, retain one class | Error, one class, GPA unchanged | Pass |
+| 12 | On 5.00 scale add two classes, remove one, reset | 3.00 / 5.00 after removal, empty GPA and 4.00 scale after reset | Both states matched | Pass |
