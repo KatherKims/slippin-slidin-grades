@@ -12,12 +12,12 @@ The app uses the [Texas A&M undergraduate grade-point scale](https://student-rul
 
 ## Run and test
 
-Use Python 3.12 and install the pinned Streamlit 1.52.2 dependency. The entry file is `app.py`. No data files or secrets are required.
+Use Python 3.12 and install the pinned Streamlit 1.52.2 dependency. The entry file is `project.py`. No data files or secrets are required.
 
 ```powershell
 py -3.12 -m pip install -r requirements.txt
-py -3.12 -m streamlit run app.py
+py -3.12 -m streamlit run project.py
 py -3.12 -m unittest discover -v
 ```
 
-For Streamlit Community Cloud, deploy the repository on branch `main` with main file `app.py` and Python 3.12. The existing deployment can keep its current URL.
+For Streamlit Community Cloud, deploy the repository on branch `main` with main file `project.py` and Python 3.12. The existing deployment can keep its current URL and main file, `app.py`, which launches `project.py`.

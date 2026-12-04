@@ -34,7 +34,7 @@ class GpaModelTests(unittest.TestCase):
 
 class GpaAppTests(unittest.TestCase):
     def setUp(self):
-        self.app = AppTest.from_file("app.py").run()
+        self.app = AppTest.from_file("project.py").run()
         self.assertFalse(self.app.exception)
 
     def click_add(self):
