@@ -2,18 +2,25 @@
 from math import fsum
 
 
-GRADE_SCALE = (
-    (93, 4.0), (90, 3.7), (87, 3.3), (83, 3.0),
-    (80, 2.7), (77, 2.3), (73, 2.0), (70, 1.7),
-    (67, 1.3), (63, 1.0), (60, 0.7), (0, 0.0),
-)
+# The letter-to-point scale is from Texas A&M Student Rule 10.3.
+# Percentage cutoffs are editable syllabus assumptions, not university policy.
+GRADE_POINTS = {"A": 4.0, "B": 3.0, "C": 2.0, "D": 1.0, "F": 0.0}
+DEFAULT_CUTOFFS = (90, 80, 70, 60)
 
 
-def percentage_to_grade_points(percentage):
-    """Use the example plus/minus cutoffs shown in the calculator."""
+def valid_cutoffs(cutoffs):
+    return len(cutoffs) == 4 and 100 >= cutoffs[0] > cutoffs[1] > cutoffs[2] > cutoffs[3] > 0
+
+
+def percentage_to_grade_points(percentage, cutoffs=DEFAULT_CUTOFFS):
+    """Apply the course cutoffs, then map the letter to Texas A&M points."""
     if not 0 <= percentage <= 100:
         raise ValueError("Percentage must be between 0 and 100.")
-    return next(points for cutoff, points in GRADE_SCALE if percentage >= cutoff)
+    if not valid_cutoffs(cutoffs):
+        raise ValueError("Cutoffs must decrease from A through D and be above zero.")
+    for letter, cutoff in zip(GRADE_POINTS, (*cutoffs, 0)):
+        if percentage >= cutoff:
+            return GRADE_POINTS[letter]
 
 
 def calculate_gpa(courses):
@@ -22,7 +29,9 @@ def calculate_gpa(courses):
     if total_credits == 0:
         return total_credits, None
     weighted_points = fsum(
-        course["credits"] * percentage_to_grade_points(course["percentage"])
+        course["credits"] * percentage_to_grade_points(
+            course["percentage"], course.get("cutoffs", DEFAULT_CUTOFFS)
+        )
         for course in courses
     )
     return total_credits, weighted_points / total_credits

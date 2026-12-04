@@ -1,6 +1,12 @@
 import streamlit as st
 
-from grade_model import GRADE_SCALE, calculate_gpa, percentage_to_grade_points
+from grade_model import (
+    DEFAULT_CUTOFFS,
+    GRADE_POINTS,
+    calculate_gpa,
+    percentage_to_grade_points,
+    valid_cutoffs,
+)
 
 
 NOTEBOOK_CSS = """
@@ -77,12 +83,18 @@ def reset_courses():
     state.new_name = ""
     state.new_credits = 3.0
     state.new_percentage = 0.0
+    for letter, cutoff in zip(GRADE_POINTS, DEFAULT_CUTOFFS):
+        state[f"cutoff_{letter}"] = float(cutoff)
     state.pop("form_error", None)
 
 
 def clear_course_widgets(course_id):
     for field in ("slider", "percentage", "credits"):
         st.session_state.pop(f"{field}_{course_id}", None)
+
+
+def draft_cutoffs():
+    return tuple(round(st.session_state[f"cutoff_{letter}"], 2) for letter in ("A", "B", "C", "D"))
 
 
 def add_course():
@@ -98,14 +110,21 @@ def add_course():
     if credits <= 0:
         state.form_error = "Enter credit hours greater than zero."
         return
+    cutoffs = draft_cutoffs()
+    if not valid_cutoffs(cutoffs):
+        state.form_error = "Enter strictly decreasing cutoffs from A through D."
+        return
     state.courses.append({
         "id": state.next_id,
         "name": name,
         "credits": credits,
         "percentage": round(state.new_percentage, 2),
+        "cutoffs": cutoffs,
     })
     state.next_id += 1
     state.new_name = ""
+    for letter, cutoff in zip(GRADE_POINTS, DEFAULT_CUTOFFS):
+        state[f"cutoff_{letter}"] = float(cutoff)
     state.pop("form_error", None)
 
 
@@ -136,15 +155,23 @@ def render_setup():
                 "Grade (%)", min_value=0.0, max_value=100.0,
                 step=0.01, format="%.2f", key="new_percentage",
             )
+        with st.expander("Course syllabus cutoffs"):
+            st.caption("Defaults are an example. Use your syllabus if the cutoffs differ.")
+            for letter, default in zip(GRADE_POINTS, DEFAULT_CUTOFFS):
+                key = f"cutoff_{letter}"
+                st.session_state.setdefault(key, float(default))
+                st.number_input(f"Minimum % for {letter}", min_value=0.01, max_value=100.0,
+                                step=0.01, format="%.2f", key=key)
+        cutoffs = draft_cutoffs()
         with preview_column:
-            st.metric("Grade points (4.0)", f"{percentage_to_grade_points(percentage):.2f}")
+            preview = f"{percentage_to_grade_points(percentage, cutoffs):.2f}" if valid_cutoffs(cutoffs) else "—"
+            st.metric("Grade points (4.0)", preview)
         st.button("Add class", on_click=add_course)
         if "form_error" in st.session_state:
             st.error(st.session_state.form_error)
-        with st.expander("4.0 conversion scale"):
-            st.caption("Example plus/minus cutoffs. Your school may use different rules.")
-            rows = "\n".join(f"| {cutoff}% | {points:.2f} |" for cutoff, points in GRADE_SCALE)
-            st.markdown("| Minimum grade | Grade points |\n| --- | --- |\n" + rows)
+        with st.expander("Texas A&M undergraduate scale"):
+            st.write("A = 4.00, B = 3.00, C = 2.00, D = 1.00, F = 0.00.")
+            st.markdown("[Texas A&M Student Rule 10](https://student-rules.tamu.edu/rule10/)")
         st.button("Reset calculator", key="reset", on_click=reset_courses)
 
 
@@ -174,7 +201,7 @@ def render_course(course, ticks):
                 on_change=sync_percentage, args=(percentage_key, slider_key),
             )
         with points_column:
-            points = percentage_to_grade_points(course["percentage"])
+            points = percentage_to_grade_points(course["percentage"], course.get("cutoffs", DEFAULT_CUTOFFS))
             st.metric("Grade points (4.0)", f"{points:.2f}")
         with credits_column:
             course["credits"] = round(st.number_input(
@@ -194,6 +221,7 @@ def main():
         reset_courses()
     st.html(NOTEBOOK_CSS)
     st.title("Slippin’ Slidin’ GPA")
+    st.caption("Texas A&M undergraduate projection for A–F courses. Enter only GPA-bearing credit hours.")
     summary = st.container(border=True)
     render_setup()
     st.header("Classes")

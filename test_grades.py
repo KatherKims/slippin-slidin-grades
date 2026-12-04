@@ -21,8 +21,8 @@ class GpaModelTests(unittest.TestCase):
         ]), (2, 3.5))
 
     def test_percentage_boundaries(self):
-        for percentage, expected in [(0, 0), (59.99, 0), (60, 0.7), (89.99, 3.3),
-                                     (90, 3.7), (92.99, 3.7), (93, 4), (100, 4)]:
+        for percentage, expected in [(0, 0), (59.99, 0), (60, 1), (89.99, 3),
+                                     (90, 4), (92.99, 4), (93, 4), (100, 4)]:
             with self.subTest(percentage=percentage):
                 self.assertEqual(percentage_to_grade_points(percentage), expected)
 
@@ -57,10 +57,26 @@ class GpaAppTests(unittest.TestCase):
         self.assertIn("Add your first class", self.app.info[0].value)
 
     def test_sidebar_preview_before_adding(self):
-        self.app.number_input(key="new_percentage").set_value(91).run()
-        self.assertEqual(self.app.sidebar.metric[0].value, "3.70")
+        self.app.number_input(key="new_percentage").set_value(89).run()
+        self.assertEqual(self.app.sidebar.metric[0].value, "3.00")
         self.assert_gpa("—")
         self.assertEqual(len(self.app.slider), 0)
+
+    def test_custom_syllabus_cutoff_applies_to_one_class(self):
+        self.app.number_input(key="cutoff_A").set_value(93).run()
+        self.app.number_input(key="new_percentage").set_value(91).run()
+        self.assertEqual(self.app.sidebar.metric[0].value, "3.00")
+        self.add("Calculus", 3, 91)
+        self.assert_gpa("3.00 / 4.00")
+        self.add("Chemistry", 3, 91)
+        self.assert_gpa("3.50 / 4.00")
+
+    def test_invalid_cutoffs_do_not_add_course(self):
+        self.app.number_input(key="cutoff_A").set_value(79).run()
+        self.assertEqual(self.app.sidebar.metric[0].value, "—")
+        self.add("Calculus", 3, 91)
+        self.assertEqual(len(self.app.slider), 0)
+        self.assertIn("strictly decreasing", self.app.error[0].value)
 
     def test_two_classes(self):
         self.add("Calculus", 3, 95)
@@ -70,11 +86,11 @@ class GpaAppTests(unittest.TestCase):
     def test_decimal_entry_and_reverse_sync(self):
         self.add("Calculus", 3, 95)
         self.add("Chemistry", 4, 85)
-        self.app.number_input(key="percentage_1").set_value(92.99).run()
-        self.assertEqual(self.app.slider(key="slider_1").value, 92.99)
-        self.assert_gpa("3.83 / 4.00")
-        self.app.slider(key="slider_1").set_value(93).run()
-        self.assertEqual(self.app.number_input(key="percentage_1").value, 93)
+        self.app.number_input(key="percentage_1").set_value(89.99).run()
+        self.assertEqual(self.app.slider(key="slider_1").value, 89.99)
+        self.assert_gpa("3.43 / 4.00")
+        self.app.slider(key="slider_1").set_value(90).run()
+        self.assertEqual(self.app.number_input(key="percentage_1").value, 90)
         self.assert_gpa("4.00 / 4.00")
 
     def test_percentage_ticks(self):
