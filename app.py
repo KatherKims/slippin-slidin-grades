@@ -18,6 +18,33 @@ NOTEBOOK_CSS = """
     background: repeating-linear-gradient(#fffefd 0 27px, #e9eff9 27px 28px);
     color-scheme: light;
 }
+[data-testid="stSidebar"] {background-color: #edf2fa;}
+[data-testid="stAppViewContainer"] :is(
+    [data-testid="stHeading"] :is(h2, h3),
+    [data-testid="stWidgetLabel"] p,
+    [data-testid="stCaptionContainer"] p,
+    [data-testid="stMetricLabel"] p,
+    [data-testid="stMetricValue"]
+) {
+    color: #172e50;
+}
+[data-testid="stAppViewContainer"] :is([data-testid="stNumberInput"], [data-testid="stTextInput"])
+    [data-baseweb="base-input"] {
+    background-color: #edf2fa;
+}
+[data-testid="stAppViewContainer"] :is([data-testid="stNumberInput"], [data-testid="stTextInput"])
+    :is(input, button) {
+    color: #172e50;
+    -webkit-text-fill-color: #172e50;
+}
+[data-testid="stAppViewContainer"] [data-testid="stNumberInput"] button {
+    background-color: #edf2fa;
+}
+[data-testid="stAppViewContainer"] :is([data-testid="stFormSubmitButton"], [data-testid="stButton"]) button {
+    background-color: #fffefd;
+    border-color: #8a9ebd;
+    color: #172e50;
+}
 [data-testid="stHeader"] {background-color: #fffefd;}
 [data-testid="stHeading"] h1 {color: #193f78;}
 [data-testid="stMainBlockContainer"] {max-width: 55rem;}
