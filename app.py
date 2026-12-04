@@ -43,6 +43,27 @@ NOTEBOOK_CSS = """
     background: #fffefd;
     border-radius: .65rem;
 }
+.gpa-ticks {
+    position: relative;
+    height: 1.35rem;
+    margin: -.8rem .45rem .2rem;
+    color: #415579;
+    font-size: .75rem;
+}
+.gpa-tick {
+    position: absolute;
+    top: 0;
+    transform: translateX(-50%);
+    text-align: center;
+}
+.gpa-tick::before {
+    content: "";
+    display: block;
+    width: 1px;
+    height: .3rem;
+    margin: 0 auto .12rem;
+    background: #526b91;
+}
 </style>
 """
 
@@ -138,7 +159,7 @@ def render_setup(scale):
         st.button("Reset calculator", key="reset", on_click=reset_courses)
 
 
-def render_course(course, scale):
+def render_course(course, scale, ticks):
     state = st.session_state
     course_id = course["id"]
     slider_key = f"slider_{course_id}"
@@ -156,6 +177,7 @@ def render_course(course, scale):
                 step=0.01, format="%.2f", key=slider_key,
                 on_change=sync_points, args=(slider_key, points_key),
             )
+            st.html(ticks)
         with points_column:
             st.number_input(
                 f"{course['name']} grade points", min_value=0.0, max_value=scale,
@@ -186,8 +208,15 @@ def main():
     st.header("Classes")
     if not state.courses:
         st.info("Choose your GPA scale and add your first class in the sidebar.")
+    label_interval = max(1, (int(scale) + 5) // 6)
+    marks = "".join(
+        f'<span class="gpa-tick" style="left:{100 * point / scale:g}%">'
+        f'{point if point % label_interval == 0 else ""}</span>'
+        for point in range(int(scale) + 1)
+    )
+    ticks = f'<div class="gpa-ticks" aria-hidden="true">{marks}</div>'
     for course in state.courses:
-        render_course(course, scale)
+        render_course(course, scale, ticks)
     with summary:
         credits, gpa = calculate_gpa(state.courses)
         valid = all(course["credits"] > 0 for course in state.courses)

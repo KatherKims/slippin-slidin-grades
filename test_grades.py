@@ -57,6 +57,11 @@ class GpaAppTests(unittest.TestCase):
         self.app.number_input(key="scale").set_value(5).run()
         self.add("Calculus", 3, 5)
         self.assertEqual(self.app.slider(key="slider_0").max, 5)
+        ruler = next(element.proto.body for element in self.app.get("html")
+                     if 'class="gpa-ticks"' in element.proto.body)
+        self.assertEqual(ruler.count('class="gpa-tick"'), 6)
+        self.assertIn('left:20%">1</span>', ruler)
+        self.assertIn('left:100%">5</span>', ruler)
         self.assert_gpa("5.00 / 5.00")
 
     def test_lowering_scale_caps_points(self):

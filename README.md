@@ -1,6 +1,6 @@
 # Slippin’ Slidin’ GPA
 
-A browser-based, credit-weighted GPA calculator from Kathy’s Bouquet. Set the maximum grade-point value your school uses, such as 4.00 or 5.00. Add each class with its name, GPA-bearing credit hours, and grade points from your school’s grading scale. Enter a precise value to two decimal places or move the linked slider to explore a different outcome.
+A browser-based, credit-weighted GPA calculator from Kathy’s Bouquet. Set the maximum grade-point value your school uses, such as 4.00 or 5.00. Add each class with its name, GPA-bearing credit hours, and grade points from your school’s grading scale. Enter a precise value to two decimal places or move the linked slider to explore a different outcome. Each slider marks every whole GPA point on the selected scale.
 
 ## Example
 
